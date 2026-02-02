@@ -1,40 +1,32 @@
+window.global = window; // Tambahkan ini di baris paling atas
 import { useState, useEffect } from "react";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import HabitTracker from "./components/HabitTracker";
 import MoneyManagement from "./components/MoneyManagement";
 import Auth from "./components/Auth";
+import ChatPopup from "./components/ChatPopup";
 
 function App() {
-  // 1. Inisialisasi state dari localStorage
   const [activePage, setActivePage] = useState(() => {
     return localStorage.getItem("lastActivePage") || "Daily Tracker";
   });
 
   const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem("token"));
+  const [isChatOpen, setIsChatOpen] = useState(false);
 
-  // --- LOGIKA PENANGKAP TOKEN GITHUB (OAUTH2) ---
   useEffect(() => {
-    // Ambil query string dari URL (misal: ?token=ey...)
     const params = new URLSearchParams(window.location.search);
     const tokenFromUrl = params.get("token");
 
     if (tokenFromUrl) {
-      // Simpan ke localStorage agar konsisten dengan login biasa
       localStorage.setItem("token", tokenFromUrl);
-      
-      // Update state agar tampilan langsung berubah ke dashboard
       setIsAuthenticated(true);
       setActivePage("Daily Tracker");
-
-      // Hapus token dari URL address bar agar bersih dan aman
       window.history.replaceState({}, document.title, "/");
-      
-      console.log("Login GitHub Berhasil");
     }
-  }, []); // Berjalan sekali saat aplikasi di-load
+  }, []);
 
-  // 2. Pantau perubahan activePage
   useEffect(() => {
     localStorage.setItem("lastActivePage", activePage);
   }, [activePage]);
@@ -48,25 +40,38 @@ function App() {
     localStorage.removeItem("token");
     localStorage.removeItem("lastActivePage");
     setIsAuthenticated(false);
+    setIsChatOpen(false); // Otomatis tutup chat saat logout
   };
 
-  // Jika belum login, tampilkan layar Auth (yang sekarang sudah ada tombol GitHub-nya)
+  const toggleChat = () => {
+    setIsChatOpen((prev) => !prev);
+  };
+
   if (!isAuthenticated) {
     return <Auth onLoginSuccess={handleLoginSuccess} />;
   }
 
   return (
-    <div className="app-container">
+    <div className="app-container" style={{ position: 'relative', minHeight: '100vh' }}>
+      {/* Navbar menerima toggleChat untuk mengontrol state isChatOpen */}
       <Navbar
         onSelect={setActivePage}
         activePage={activePage}
         onLogout={handleLogout}
+        onToggleChat={toggleChat}
+        isChatOpen={isChatOpen}
       />
 
       <main className="main-content">
         {activePage === "Daily Tracker" && <HabitTracker />}
         {activePage === "Money Management" && <MoneyManagement />}
       </main>
+
+      {/* Taruh di sini agar melayang secara independen */}
+      <ChatPopup
+        isOpen={isChatOpen}
+        onClose={() => setIsChatOpen(false)}
+      />
 
       <Footer />
     </div>
